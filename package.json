@@ -1,6 +1,6 @@
 {
   "name": "markdown-it-glossary",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Define a glossary once in a plain Markdown file and get it back as site-wide hover tooltips (<abbr title=\"...\">) wherever those terms appear — with a Markdown-frontmatter opt-out per page. Built for VitePress, works with any markdown-it consumer.",
   "keywords": [
     "markdown-it",
@@ -91,8 +91,8 @@
     "prettier": "^3.9.8",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.70.0",
+    "typescript-eslint": "^8.71.2",
     "vitepress": "2.0.0-alpha.20",
-    "vitest": "^5.0.1"
+    "vitest": "^5.0.5"
   }
 }
