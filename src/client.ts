@@ -1,3 +1,5 @@
+import { enablePopovers } from "./popover.js";
+
 export interface GlossaryTooltipOptions {
   /**
    * CSS selector for the elements that carry a definition in their
@@ -6,7 +8,7 @@ export interface GlossaryTooltipOptions {
   selector?: string;
   /**
    * Show the popover when the mouse hovers a term, in addition to click
-   * and tap. Set to `false` for click/tap only. Default: `true`.
+   * and tap. Set to `false` to turn off hover. Default: `true`.
    */
   hover?: boolean;
   /**
@@ -16,6 +18,11 @@ export interface GlossaryTooltipOptions {
    * show it instantly. Default: `500`.
    */
   hoverDelay?: number;
+  /**
+   * Let the keyboard reach terms: each gets a tab stop, and its popover shows
+   * while it has focus. Default: `true`.
+   */
+  keyboard?: boolean;
   /**
    * Only respond to touch input (touch screens), leaving mouse users with
    * the browser's native `title` tooltip. Default: `false`.
@@ -48,6 +55,7 @@ const CSS = `
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   font-size: 0.875rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 `;
 
@@ -58,6 +66,7 @@ const CSS = `
  *
  * - **Mouse:** hover a term to show it; click to pin it open.
  * - **Touch:** tap a term to show it.
+ * - **Keyboard:** Tab to a term to show it; Enter or Space toggles it.
  * - Tap the term again, tap elsewhere, scroll, or press Escape to dismiss.
  *
  * While a popover is open the term's `title` is removed so the browser's
@@ -87,6 +96,7 @@ export function enableGlossaryTooltips(options: GlossaryTooltipOptions = {}): ()
     selector = "abbr[title]",
     hover = true,
     hoverDelay = 500,
+    keyboard = true,
     touchOnly = false,
     injectStyles = true,
   } = options;
@@ -123,151 +133,41 @@ export function enableGlossaryTooltips(options: GlossaryTooltipOptions = {}): ()
 
   if (!touchOnly || isTouchDevice()) injectStyle();
 
-  let popover: HTMLElement | null = null;
-  let anchor: Element | null = null;
-  let pinned = false;
-  // A term the mouse is resting on, waiting out `hoverDelay`.
-  let pending: Element | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   // Definitions of terms whose `title` is lifted while their popover is open.
   const lifted = new Map<Element, string>();
 
-  const restoreTitle = (): void => {
-    for (const [el, text] of lifted) {
-      el.setAttribute("title", text);
-      el.removeAttribute("data-glossary-lifted");
-    }
-    lifted.clear();
-  };
-
-  const lift = (el: Element, text: string): void => {
-    el.removeAttribute("title");
-    el.setAttribute("data-glossary-lifted", "");
-    lifted.set(el, text);
-  };
-
-  const close = (): void => {
-    clearTimeout(timer);
-    pending = null;
-    popover?.remove();
-    popover = null;
-    anchor = null;
-    pinned = false;
-    restoreTitle();
-  };
-
-  const open = (target: Element, text: string): void => {
-    close();
-    anchor = target;
-    lift(target, text);
-
-    const el = document.createElement("div");
-    el.className = "glossary-popover";
-    el.setAttribute("role", "tooltip");
-    el.textContent = text;
-    // Measure before placing: hidden but laid out.
-    el.style.visibility = "hidden";
-    document.body.appendChild(el);
-
-    const rect = target.getBoundingClientRect();
-    const margin = 8;
-    const docWidth = document.documentElement.clientWidth;
-    const left = Math.min(
-      Math.max(rect.left + window.scrollX + rect.width / 2 - el.offsetWidth / 2, margin),
-      Math.max(margin, docWidth - el.offsetWidth - margin) + window.scrollX,
-    );
-    // Prefer above the term; flip below when there isn't room.
-    const above = rect.top - el.offsetHeight - margin;
-    const top = above >= margin ? above : rect.bottom + margin;
-
-    el.style.left = `${left}px`;
-    el.style.top = `${top + window.scrollY}px`;
-    el.style.visibility = "";
-    popover = el;
-  };
-
-  // The term under an event. A term whose title is lifted no longer
-  // matches `selector`, so the open anchor is matched by containment.
-  const termFor = (event: Event): Element | null => {
-    const node = event.target as Element | null;
-    const current = anchor ?? pending;
-    if (current && node && current.contains(node)) return current;
-    return node?.closest?.(selector) ?? null;
-  };
-
-  const textFor = (term: Element): string | null =>
-    term.getAttribute("title") ?? lifted.get(term) ?? null;
-
-  const onClick = (event: Event): void => {
-    if (!allowed(event)) return;
-    injectStyle();
-    const term = termFor(event);
-    if (!term) {
-      close();
-      return;
-    }
-    // Clicking an already-pinned term toggles it off; clicking a term that
-    // is only showing because of hover pins it open instead.
-    if (term === anchor) {
-      if (pinned) close();
-      else pinned = true;
-      return;
-    }
-    const text = textFor(term);
-    if (!text) return;
-    // A term inside a link shouldn't navigate on the tap that reveals it.
-    event.preventDefault();
-    open(term, text);
-    pinned = true;
-  };
-
-  const onPointerOver = (event: Event): void => {
-    // Touch and pen also emit pointer-over just before a tap; only a real
-    // mouse hover should open on its own.
-    if ((event as PointerEvent).pointerType !== "mouse" || touchOnly || pinned) return;
-    const term = termFor(event);
-    if (!term || term === anchor) return;
-    const text = textFor(term);
-    if (!text) return;
-    if (hoverDelay <= 0) {
-      open(term, text);
-      return;
-    }
-    if (term === pending) return;
-    // Lift the title right away so the browser's own tooltip can't appear
-    // during the wait; `close()` puts it back if the mouse leaves first.
-    close();
-    pending = term;
-    lift(term, text);
-    timer = setTimeout(() => open(term, text), hoverDelay);
-  };
-
-  const onPointerOut = (event: Event): void => {
-    const current = anchor ?? pending;
-    if ((event as PointerEvent).pointerType !== "mouse" || pinned || !current) return;
-    const next = (event as PointerEvent).relatedTarget as Node | null;
-    if (next && current.contains(next)) return;
-    close();
-  };
-
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") close();
-  };
-
-  document.addEventListener("click", onClick);
-  document.addEventListener("keydown", onKeydown);
-  window.addEventListener("scroll", close, { passive: true });
-  if (hover) {
-    document.addEventListener("pointerover", onPointerOver);
-    document.addEventListener("pointerout", onPointerOut);
-  }
-
-  return () => {
-    close();
-    document.removeEventListener("click", onClick);
-    document.removeEventListener("keydown", onKeydown);
-    window.removeEventListener("scroll", close);
-    document.removeEventListener("pointerover", onPointerOver);
-    document.removeEventListener("pointerout", onPointerOut);
-  };
+  return enablePopovers({
+    // A term whose title is lifted no longer matches `selector`.
+    selector: `${selector}, ${LIFTED}`,
+    name: "glossary-popover",
+    hover: hover && !touchOnly,
+    hoverDelay,
+    keyboard: keyboard && !touchOnly,
+    allowed(event) {
+      if (!allowed(event)) return false;
+      injectStyle();
+      return true;
+    },
+    fill(term, popover) {
+      const text = term.getAttribute("title");
+      if (!text) return false;
+      popover.textContent = text;
+      return true;
+    },
+    // From the start of the hover delay, so the browser's own tooltip can't appear first.
+    hold(term) {
+      const text = term.getAttribute("title");
+      if (!text) return;
+      term.removeAttribute("title");
+      term.setAttribute("data-glossary-lifted", "");
+      lifted.set(term, text);
+    },
+    release() {
+      for (const [term, text] of lifted) {
+        term.setAttribute("title", text);
+        term.removeAttribute("data-glossary-lifted");
+      }
+      lifted.clear();
+    },
+  });
 }

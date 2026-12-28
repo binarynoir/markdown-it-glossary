@@ -121,15 +121,20 @@ It is equivalent to the `markdown.config` version above. It will not clobber a
 wrapper (`withMermaid`, etc.): it installs the glossary plugin, then calls
 whatever was already there with the same arguments.
 
-#### Hover, click and tap
+#### Hover, click, tap and keyboard
 
 `<abbr title>` tooltips need a mouse hover, so they never show on a phone
-or tablet. Call `enableGlossaryTooltips()` once in the browser and every
-term gets a small popover that works with any input: hover a term with a
-mouse (click to pin it open), or tap it on a touch screen. Tap the term
-again, tap elsewhere, scroll, or press Escape to dismiss it. While the
-popover is open the term's `title` is lifted so the browser's own tooltip
-doesn't show on top of it, then restored.
+or tablet, and the keyboard can't reach them. Call
+`enableGlossaryTooltips()` once in the browser and every term gets a small
+popover:
+
+- **Mouse:** hover a term to show it, or click to pin it open.
+- **Touch:** tap a term.
+- **Keyboard:** press Tab to move to a term. Enter or Space toggles it.
+
+Tap the term again, tap elsewhere, scroll, or press Escape to dismiss it.
+While the popover is open the term's `title` is lifted so the browser's own
+tooltip doesn't show on top of it, then restored.
 
 In VitePress, set it up in the theme, not the config. Call it from your theme's `enhanceApp`:
 
@@ -146,13 +151,16 @@ export default {
 };
 ```
 
-Options (all optional): `selector` (default `"abbr[title]"`), `hover`
-(default `true`; `false` for click and tap only), `hoverDelay` (default
-`500`; milliseconds the mouse must rest on a term before the popover
-appears, like a native tooltip's delay, `0` for instant), `touchOnly` (default
-`false`; `true` responds to touch input only and leaves mouse users with
-the native tooltip), and `injectStyles` (default `true`; `false` lets you
-style `.glossary-popover` yourself). Terms get a `help` (question mark) cursor for mouse users, which you can override in your own CSS. On touch screens they get a pointer cursor instead, which iOS Safari needs before it will deliver taps. The default look follows VitePress
+| Option         | Default         | Description                                                                                                                                                                    |
+| -------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `selector`     | `"abbr[title]"` | The elements to treat as terms.                                                                                                                                                |
+| `hover`        | `true`          | Show the popover on mouse hover.                                                                                                                                               |
+| `hoverDelay`   | `500`           | Milliseconds the mouse must rest on a term first, like a native tooltip. `0` for instant.                                                                                      |
+| `keyboard`     | `true`          | Give each term outside a link a tab stop, and show its popover while it has focus. On a page with many terms, consider [`firstOnly`](#first-mention-only) to have fewer stops. |
+| `touchOnly`    | `false`         | Respond to touch only, and leave mouse users with the native tooltip. Turns off `hover` and `keyboard`.                                                                        |
+| `injectStyles` | `true`          | `false` lets you style `.glossary-popover` yourself.                                                                                                                           |
+
+Terms get a `help` (question mark) cursor for mouse users, which you can override in your own CSS. On touch screens they get a pointer cursor instead, which iOS Safari needs before it will deliver taps. The default look follows VitePress
 theme colors and can be overridden with `--glossary-popover-bg`,
 `--glossary-popover-fg`, and `--glossary-popover-border`. It returns a
 function that removes the listeners.
@@ -658,8 +666,9 @@ data your tooltips are built from.
 
 ## Styling
 
-This package renders plain `<abbr>` tags and does not inject any CSS —
-your site's own styles apply, and most browsers already underline an
+The plugin renders plain `<abbr>` tags with no CSS of its own (only the
+optional [popover script](#hover-click-tap-and-keyboard) adds some). Your
+site's own styles apply, and most browsers already underline an
 `<abbr title>` by default. If you want a more deliberate affordance:
 
 ```css

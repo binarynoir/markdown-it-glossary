@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard support for the popovers: Tab reaches each term and shows its popover, Enter or Space toggles it, and Escape closes it. Screen readers read it as the term's description. `keyboard: false` turns it off
+
+### Fixed
+
+- The popover stays open while the mouse moves onto it, so it can be read when zoomed in, and closes when the page changes instead of staying over the next one
+- A long word or path in a popover wraps instead of running past its edge
+- A click inside an open popover, to select its text, no longer closes it
+
 ## [0.7.3] - 2026-12-24
 
 ### Changed
