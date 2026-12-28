@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
 ### Added
 
 - Keyboard support for the popovers: Tab reaches each term and shows its popover, Enter or Space toggles it, and Escape closes it. Screen readers read it as the term's description. `keyboard: false` turns it off
